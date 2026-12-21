@@ -6,7 +6,7 @@ import { Card, EmptyState, ErrorState, Spinner } from '@shared/ui';
 import { formatNumber } from '@shared/lib/format';
 import { useGetMeasurementsQuery } from '../api/airQualityApi';
 import { selectAirQualityView, setDays, setPollutant } from '../model/viewSlice';
-import { MeasurementsChartView } from './MeasurementsChartView';
+import { MeasurementsChartView } from './ChartSlot';
 
 interface Props {
   /** Если не передан, панель берёт ячейку из разделяемого выбора. */

@@ -1,3 +1,7 @@
+import { useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
+import { CITY } from '@shared/config/constants';
+import { optimized } from '@shared/config/experiment';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@app/model/hooks';
 import { selectCell, selectSelectedCellId } from '@entities/cell';
@@ -16,13 +20,18 @@ export function GridTableContainer() {
   const filters = useAppSelector(selectFilters);
   const selectedId = useAppSelector(selectSelectedCellId);
 
-  const { data, isLoading, isFetching, isError, refetch } = useGetCellsQuery(filters);
+  const { search } = useLocation();
+  const full = new URLSearchParams(search).get('a2') === '1';
+  const query = full ? { ...filters, page: 1, pageSize: CITY.gridSize ** 2 } : filters;
+  const { data, isLoading, isFetching, isError, refetch } = useGetCellsQuery(query);
+  const select = useCallback((id: string) => { dispatch(selectCell(id)); }, [dispatch]);
+  const open = useCallback((id: string) => navigate('/grid/' + id + (full ? '?a2=1' : '')), [navigate, full]);
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
     <Card
-      title="Реестр территориальных ячеек"
+      title={full ? (optimized ? 'A2 · После оптимизации' : 'A2 · До оптимизации') : 'Реестр территориальных ячеек'}
       action={
         data && (
           <span className="muted">
@@ -47,10 +56,12 @@ export function GridTableContainer() {
           <GridTableView
             items={data.items}
             selectedId={selectedId}
-            onSelect={(id) => dispatch(selectCell(id))}
-            onOpen={(id) => navigate(`/grid/${id}`)}
+            key={JSON.stringify(query)}
+            full={full}
+            onSelect={optimized ? select : (id) => select(id)}
+            onOpen={optimized ? open : (id) => open(id)}
           />
-          <div className="pager">
+          {!full && <div className="pager">
             <button
               type="button"
               className="btn btn--sm"
@@ -70,7 +81,7 @@ export function GridTableContainer() {
             >
               Вперёд
             </button>
-          </div>
+          </div>}
         </>
       )}
     </Card>

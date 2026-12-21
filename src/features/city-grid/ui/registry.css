@@ -1,0 +1,8 @@
+.registry-scroll { overflow: auto; overflow-anchor: none; }
+.registry-scroll .table { min-width: 930px; table-layout: fixed; }
+.registry-scroll th { position: sticky; top: 0; background: #f2f6f4; z-index: 1; }
+.registry-scroll tr[data-cell] { height: 52px; }
+.registry-scroll .table td { padding: 6px 8px; vertical-align: middle; white-space: nowrap; }
+.registry-scroll th:nth-child(7) { width: 145px; }
+.cell-code { font: 14px monospace; color: #12633f; background: transparent; border: 0; cursor: pointer; }
+.cell-code[aria-pressed=true] { font-weight: bold; text-decoration: underline; }

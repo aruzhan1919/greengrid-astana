@@ -6,6 +6,8 @@
   "description": "Decision-support prototype for optimal placement of urban green infrastructure (Astana)",
   "scripts": {
     "dev": "vite",
+    "a2": "node scripts/a2.mjs",
+    "a2:dev": "node scripts/a2.mjs --dev",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
