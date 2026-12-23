@@ -1,129 +1,27 @@
 # GreenGrid Astana
 
-Прототип системы поддержки принятия решений по размещению зелёной инфраструктуры
-для снижения загрязнения воздуха и пылевой нагрузки в городе Астана.
+Which parts of Astana would rank highest for greening under a transparent scoring rule?
 
-Приложение разбивает территорию города на сетку ячеек, рассчитывает для каждой
-ячейки **индекс приоритета озеленения (ИПО)** и позволяет формировать и сравнивать
-сценарии озеленения с оценкой стоимости и ожидаемого эффекта.
+## Data and approach
 
-Выполнено в рамках курса **Advanced Frontend** (Astana IT University, 7M06105),
-Assignment 1 — «Design and Implementation of a Modular Frontend Application Architecture».
+A seeded generator supplies synthetic grid cells and the app defaults to mock data. The [priority score](src/entities/cell/lib/priority.ts) weights pollution at 40%, green-space deficit at 25%, road length at 20% and building density at 15%. The [scenario calculator](src/entities/scenario/lib/effect.ts) combines planting area, cost and a saturating response curve.
 
-## Возможности
+## What the app returns
 
-- **Реестр ячеек** — 2304 ячейки по 25 га, фильтрация по району, поиск с задержкой,
-  порог индекса приоритета, сортировка, серверная пагинация.
-- **Карточка ячейки** — вклад каждого фактора в итоговый индекс приоритета.
-- **Динамика загрязнения** — суточные ряды PM10, PM2.5, пыли и NO₂ с линией норматива ВОЗ
-  и подсчётом суток с превышением.
-- **Сценарии озеленения** — создание сценария из выбранных ячеек, расчёт стоимости,
-  ожидаемого снижения PM10 и пылевой нагрузки, контроль бюджета.
-- **Роли** — гость, аналитик, администратор; маршрут настроек защищён guard'ом.
+The dashboard shows cell rankings, pollutant charts and estimated planting costs. Compare scenarios by changing area and planting type. The reduction estimates are illustrative and have no field validation here.
 
-## Технологический стек
+[Application architecture](docs/architecture.png)
 
-| Назначение | Решение |
-| --- | --- |
-| UI | React 19, TypeScript 5.7 |
-| Сборка | Vite 6 |
-| Глобальное состояние | Redux Toolkit (createSlice) |
-| Асинхронное состояние | RTK Query (`injectEndpoints`) |
-| Маршрутизация | React Router v7 |
-| Визуализация | Recharts |
-| Mock-бэкенд | MSW (Mock Service Worker) |
-| Контроль качества | ESLint 9, typescript-eslint, GitHub Actions |
+## Run locally
 
-## Запуск
+Use Node.js 22 and npm from the repository root, matching the CI workflow.
 
 ```bash
-# 1. Установка зависимостей (Node.js 20+)
-npm install
-
-# 2. Режим разработки — http://localhost:5173
-npm run dev
-
-# 3. Production-сборка
+npm ci
+npm run typecheck
+npm run lint
 npm run build
-
-# 4. Просмотр собранной версии
-npm run preview
+npm run dev
 ```
 
-Дополнительные команды:
-
-```bash
-npm run typecheck   # проверка типов без сборки
-npm run lint        # ESLint, включая архитектурные правила импортов
-```
-
-### Конфигурация
-
-Скопируйте `.env.example` в `.env` при необходимости:
-
-| Переменная | Значение по умолчанию | Назначение |
-| --- | --- | --- |
-| `VITE_DATA_SOURCE` | `mock` | `mock` — данные отдаёт MSW; `live` — внешние открытые API |
-| `VITE_OPEN_METEO_AQ_URL` | Open-Meteo Air Quality | источник концентраций (CAMS) |
-| `VITE_OVERPASS_URL` | Overpass API | источник геометрии OpenStreetMap |
-
-При `VITE_DATA_SOURCE=mock` service worker MSW регистрируется автоматически
-из `public/mockServiceWorker.js`.
-
-## Архитектура
-
-![Архитектура приложения](docs/architecture.svg)
-
-Подробное описание структуры — в [`docs/STRUCTURE.md`](docs/STRUCTURE.md),
-технический отчёт — в [`docs/REPORT.md`](docs/REPORT.md).
-
-Ключевое правило: **зависимости направлены только вниз**.
-
-```
-app  →  pages  →  features  →  entities  →  shared
-```
-
-- `features` не импортируют друг друга; наружу отдают только публичный `index.ts`;
-- `entities` содержат доменные типы и чистые функции (`calcPriority`, `calcScenarioEffect`);
-- `shared` не знает о предметной области;
-- `app` — единственный слой, знающий обо всех фичах (композиционный корень store и роутера).
-
-Правило закреплено машинно: в `eslint.config.js` настроен `no-restricted-imports`,
-запрещающий импорт внутренностей чужой фичи.
-
-## Модель расчёта
-
-Индекс приоритета озеленения (0–100) — взвешенная сумма четырёх нормированных факторов:
-
-| Фактор | Вес | Источник данных в рабочей версии |
-| --- | --- | --- |
-| Загрязнение воздуха (PM10, PM2.5, пыль) | 40 % | Open-Meteo Air Quality API (Copernicus CAMS) |
-| Дефицит озеленения | 25 % | OpenStreetMap: `leisure=park`, `landuse=grass\|forest`, `natural=wood` |
-| Источники пыли (магистрали) | 20 % | OpenStreetMap: `highway=primary\|secondary\|trunk` |
-| Плотность застройки | 15 % | OpenStreetMap: `building=*` |
-
-Эффект сценария оценивается по коэффициентам осаждения для типов насаждений
-с функцией насыщения. **Это оценочная модель, а не модель атмосферной дисперсии** —
-коэффициенты подлежат уточнению по литературе в рамках диссертационного исследования.
-
-## Данные и лицензии
-
-- OpenStreetMap — © OpenStreetMap contributors, лицензия ODbL.
-- Open-Meteo / Copernicus Atmosphere Monitoring Service — CC BY 4.0.
-
-На текущем этапе приложение работает на детерминированно сгенерированных данных
-с теми же полями и единицами измерения, что и реальные источники.
-
-## Дорожная карта курса
-
-| Задание | Что добавляется в этот репозиторий |
-| --- | --- |
-| №2 (неделя 3) | Профилирование, виртуализация таблицы, Web Worker для расчёта индекса, lazy routes |
-| №3 (неделя 4) | Вложенные маршруты, RBAC-guard'ы, реактивные потоки |
-| №4 (недели 6–7) | Многошаговый мастер сценария, React Hook Form + Zod, async-валидация |
-| №5 (неделя 8) | Jest + React Testing Library + MSW, Playwright E2E, ≥80 % branch coverage |
-| №6 (неделя 9) | Design tokens, UI-библиотека, CI/CD, миграция публичной страницы на Next.js App Router |
-
-## Автор
-
-Магистрант 1 курса, 7M06105 «Computer Science and Engineering», Astana IT University.
+Open the local URL printed by Vite. Leave `VITE_DATA_SOURCE` unset to use Mock Service Worker. The React interface uses Redux Toolkit for state and Recharts for plots.
