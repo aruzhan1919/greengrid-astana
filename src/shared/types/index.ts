@@ -1,4 +1,4 @@
-export type Role = 'guest' | 'analyst' | 'admin';
+export type Role = 'user' | 'manager' | 'admin';
 
 export interface Paginated<T> {
   items: T[];

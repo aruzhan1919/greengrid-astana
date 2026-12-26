@@ -1,52 +1,49 @@
-import { NavLink, Outlet } from 'react-router-dom';
-import { useAppDispatch, useAppSelector } from '@app/model/hooks';
-import { selectRole, setRole } from '@app/model/authSlice';
-import type { Role } from '@shared/types';
-
-const ROLE_LABELS: Record<Role, string> = {
-  guest: 'Гость',
-  analyst: 'Аналитик',
-  admin: 'Администратор',
-};
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useAppSelector } from '@app/model/hooks';
+import { selectRole } from '@app/model/authSlice';
+import { allowed, roleLabels, sessionKey } from '@shared/config/access';
+import { cities } from '@shared/config/cities';
+import { CITY, cityPath } from '@shared/config/constants';
+import { Brand } from './Brand';
 
 export function AppLayout() {
-  const dispatch = useAppDispatch();
   const role = useAppSelector(selectRole);
+  const { pathname } = useLocation();
+  if (!role) return null;
+
+  function switchCity(id: string) {
+    // Rebuild the mock database and clear city-specific caches and drafts.
+    const page = pathname.startsWith('/grid/') ? '/grid' : pathname;
+    window.location.assign(page + '?city=' + id);
+  }
+
+  function logout() {
+    sessionStorage.removeItem(sessionKey);
+    window.location.replace(cityPath('/login'));
+  }
 
   return (
     <div className="shell">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand__mark" aria-hidden="true" />
-          GreenGrid <span className="brand__city">Астана</span>
-        </div>
+        <Brand />
+        <select aria-label="Город" className="input input--sm" value={CITY.id}
+          onChange={e => switchCity(e.target.value)}>
+          {cities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
         <nav className="nav">
-          <NavLink to="/" end>Сводка</NavLink>
-          <NavLink to="/grid">Реестр ячеек</NavLink>
-          <NavLink to="/scenarios">Сценарии</NavLink>
-          {role === 'admin' && <NavLink to="/settings">Настройки</NavLink>}
+          <NavLink to={cityPath('/')} end>Сводка</NavLink>
+          <NavLink to={cityPath('/grid')}>Реестр ячеек</NavLink>
+          {allowed(role, 'scenarios') && <NavLink to={cityPath('/scenarios')}>Сценарии</NavLink>}
+          {allowed(role, 'settings') && <NavLink to={cityPath('/settings')}>Настройки</NavLink>}
         </nav>
-        <label className="role">
-          <span className="muted">Роль</span>
-          <select
-            className="input input--sm"
-            value={role}
-            onChange={(e) => dispatch(setRole(e.target.value as Role))}
-          >
-            {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
-              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-            ))}
-          </select>
-        </label>
+        <div className="role">
+          <strong>{roleLabels[role]}</strong>
+          <button className="btn btn--sm" onClick={logout}>Выйти</button>
+        </div>
       </header>
-
-      <main className="main">
-        <Outlet />
-      </main>
-
+      <main className="main"><Outlet /></main>
       <footer className="footer">
-        Данные: © OpenStreetMap contributors (ODbL) · Open-Meteo / Copernicus CAMS (CC BY 4.0).
-        Текущая сборка работает на mock-бэкенде MSW.
+        Jasyl Qala · {CITY.name} · Учебная модель. Все показатели и границы ячеек условные.
       </footer>
     </div>
   );

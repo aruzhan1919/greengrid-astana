@@ -1,3 +1,4 @@
+import { percentages } from '@shared/config/constants';
 import { PRIORITY_LEVEL_LABEL, priorityLevel } from '@entities/cell';
 import { Badge, Card, ErrorState, Spinner, Stat } from '@shared/ui';
 import { formatNumber } from '@shared/lib/format';
@@ -18,10 +19,10 @@ export function CellDetailsContainer({ cellId }: { cellId: string }) {
 
   const level = priorityLevel(cell.priority.total);
   const factors = [
-    { label: 'Загрязнение воздуха', value: cell.priority.pollution, weight: '40 %' },
-    { label: 'Дефицит зелени', value: cell.priority.greenDeficit, weight: '25 %' },
-    { label: 'Источники пыли', value: cell.priority.dustSources, weight: '20 %' },
-    { label: 'Плотность застройки', value: cell.priority.population, weight: '15 %' },
+    { label: 'Загрязнение воздуха', value: cell.priority.pollution, weight: percentages.pollution + ' %' },
+    { label: 'Дефицит зелени', value: cell.priority.greenDeficit, weight: percentages.greenDeficit + ' %' },
+    { label: 'Источники пыли', value: cell.priority.dustSources, weight: percentages.dustSources + ' %' },
+    { label: 'Плотность застройки', value: cell.priority.population, weight: percentages.population + ' %' },
   ];
 
   return (

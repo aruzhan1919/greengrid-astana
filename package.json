@@ -3,9 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Decision-support prototype for optimal placement of urban green infrastructure (Astana)",
+  "description": "Decision-support prototype for optimal placement of urban green infrastructure across cities",
   "scripts": {
     "dev": "vite",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "a2": "node scripts/a2.mjs",
     "a2:dev": "node scripts/a2.mjs --dev",
     "build": "tsc -b && vite build",

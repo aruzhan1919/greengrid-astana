@@ -1,7 +1,7 @@
 import { CITY } from '@shared/config/constants';
 import type { GridCell } from '@entities/cell';
 
-const DISTRICTS = ['Есиль', 'Алматы', 'Сарыарка', 'Байконыр', 'Нура'];
+const DISTRICTS = CITY.districts;
 
 /** Детерминированный ГПСЧ — одинаковый набор данных при каждом запуске. */
 function mulberry32(seed: number) {
@@ -22,7 +22,7 @@ function mulberry32(seed: number) {
  * используется детерминированная генерация с теми же полями и единицами.
  */
 export function generateCells(count = CITY.gridSize * CITY.gridSize): GridCell[] {
-  const rnd = mulberry32(20261216);
+  const rnd = mulberry32(CITY.seed);
   const cells: GridCell[] = [];
 
   for (let i = 0; i < count; i += 1) {
@@ -47,7 +47,7 @@ export function generateCells(count = CITY.gridSize * CITY.gridSize): GridCell[]
 
     cells.push({
       id: `cell-${i}`,
-      code: `A-${String(row).padStart(2, '0')}${String(col).padStart(2, '0')}`,
+      code: `${CITY.prefix}-${String(row).padStart(2, '0')}${String(col).padStart(2, '0')}`,
       district: DISTRICTS[Math.floor(noise * DISTRICTS.length)],
       centroid: {
         lat: Math.round((CITY.center.lat + dy * CITY.cellStep) * 1e5) / 1e5,

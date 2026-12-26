@@ -1,28 +1,19 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Role } from '@shared/types';
-
-interface AuthState {
-  role: Role;
-  userName: string;
-}
-
-const initialState: AuthState = { role: 'analyst', userName: 'Демо-пользователь' };
+import { currentRole } from '@shared/config/access';
 
 const authSlice = createSlice({
   name: 'auth',
-  initialState,
+  initialState: { role: currentRole() },
   reducers: {
-    setRole: (state, action: PayloadAction<Role>) => {
+    setSession(state, action: PayloadAction<Role | null>) {
       state.role = action.payload;
     },
   },
-  selectors: {
-    selectRole: (state) => state.role,
-    selectUserName: (state) => state.userName,
-  },
+  selectors: { selectRole: state => state.role },
 });
 
-export const { setRole } = authSlice.actions;
-export const { selectRole, selectUserName } = authSlice.selectors;
+export const { setSession } = authSlice.actions;
+export const { selectRole } = authSlice.selectors;
 export const authReducer = authSlice.reducer;
 export const authSliceName = authSlice.name;

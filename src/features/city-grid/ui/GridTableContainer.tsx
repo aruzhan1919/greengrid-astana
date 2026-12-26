@@ -1,13 +1,12 @@
-import { useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
-import { CITY } from '@shared/config/constants';
+import { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { appConfig } from '@shared/config/env';
 import { optimized } from '@shared/config/experiment';
-import { useNavigate } from 'react-router-dom';
+import { useRegistry } from '../model/useRegistry';
+import { fetchCells, selectRegistry } from '../model/filtersSlice';
 import { useAppDispatch, useAppSelector } from '@app/model/hooks';
 import { selectCell, selectSelectedCellId } from '@entities/cell';
 import { Card, EmptyState, ErrorState, Spinner } from '@shared/ui';
-import { useGetCellsQuery } from '../api/cityGridApi';
-import { selectFilters, setPage } from '../model/filtersSlice';
 import { GridTableView } from './GridTableView';
 
 /**
@@ -17,46 +16,56 @@ import { GridTableView } from './GridTableView';
 export function GridTableContainer() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const filters = useAppSelector(selectFilters);
+  const { filters, full, update } = useRegistry();
   const selectedId = useAppSelector(selectSelectedCellId);
-
   const { search } = useLocation();
-  const full = new URLSearchParams(search).get('a2') === '1';
-  const query = full ? { ...filters, page: 1, pageSize: CITY.gridSize ** 2 } : filters;
-  const { data, isLoading, isFetching, isError, refetch } = useGetCellsQuery(query);
+  const { status, data, error } = useAppSelector(selectRegistry);
+  const [attempt, setAttempt] = useState<{ filters: typeof filters; fail: boolean }>();
+  useEffect(() => {
+    let running: { abort: () => void } | undefined;
+    // Coalesce rapid changes and cancel the StrictMode rehearsal before fetch.
+    const timer = window.setTimeout(() => {
+      running = dispatch(fetchCells({ filters, fail: attempt?.filters === filters && attempt.fail }));
+    }, 30);
+    return () => {
+      window.clearTimeout(timer);
+      running?.abort();
+    };
+  }, [dispatch, filters, attempt]);
+
   const select = useCallback((id: string) => { dispatch(selectCell(id)); }, [dispatch]);
-  const open = useCallback((id: string) => navigate('/grid/' + id + (full ? '?a2=1' : '')), [navigate, full]);
+  const open = useCallback((id: string) => {
+    dispatch(selectCell(id));
+    navigate('/grid/' + id + search);
+  }, [dispatch, navigate, search]);
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
     <Card
       title={full ? (optimized ? 'A2 · После оптимизации' : 'A2 · До оптимизации') : 'Реестр территориальных ячеек'}
-      action={
-        data && (
-          <span className="muted">
-            найдено {data.total}
-            {isFetching && !isLoading ? ' · обновление…' : ''}
-          </span>
-        )
-      }
+      action={<div className="inline-controls">
+        {data && <span className="muted">Найдено {data.total}</span>}
+        {appConfig.dataSource === 'mock' && status === 'success' && (
+          <button className="btn btn--sm" onClick={() => setAttempt({ filters, fail: true })}>
+            Проверить ошибку
+          </button>
+        )}
+      </div>}
     >
-      {isLoading && <Spinner />}
-      {isError && (
-        <ErrorState
-          message="Сервис данных по ячейкам недоступен (HTTP 503)"
-          onRetry={() => void refetch()}
-        />
+      {(status === 'idle' || status === 'loading') && <Spinner label="Загрузка ячеек…" />}
+      {status === 'error' && (
+        <ErrorState message={error} onRetry={() => setAttempt({ filters, fail: false })} />
       )}
-      {!isLoading && !isError && data?.items.length === 0 && (
+      {data?.items.length === 0 && (
         <EmptyState message="Под заданные фильтры не попала ни одна ячейка" />
       )}
-      {!isLoading && !isError && data && data.items.length > 0 && (
+      {data && data.items.length > 0 && (
         <>
           <GridTableView
             items={data.items}
             selectedId={selectedId}
-            key={JSON.stringify(query)}
+            key={JSON.stringify(filters)}
             full={full}
             onSelect={optimized ? select : (id) => select(id)}
             onOpen={optimized ? open : (id) => open(id)}
@@ -66,7 +75,7 @@ export function GridTableContainer() {
               type="button"
               className="btn btn--sm"
               disabled={filters.page <= 1}
-              onClick={() => dispatch(setPage(filters.page - 1))}
+              onClick={() => update({ page: filters.page - 1 })}
             >
               Назад
             </button>
@@ -77,7 +86,7 @@ export function GridTableContainer() {
               type="button"
               className="btn btn--sm"
               disabled={filters.page >= totalPages}
-              onClick={() => dispatch(setPage(filters.page + 1))}
+              onClick={() => update({ page: filters.page + 1 })}
             >
               Вперёд
             </button>

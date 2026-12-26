@@ -1,11 +1,10 @@
-export const CITY = {
-  id: 'astana',
-  name: 'Астана',
-  center: { lat: 51.1605, lon: 71.4704 },
-  /** Шаг сетки в градусах (~500 м по широте). */
-  cellStep: 0.0045,
-  gridSize: 48,
-} as const;
+import { getCity } from './cities';
+import { readWeights } from './weights';
+
+export const CITY = getCity(new URLSearchParams(window.location.search).get('city'));
+export const cityPath = (path: string) => path + '?city=' + CITY.id;
+export const weightsKey = 'jasyl.weights.' + CITY.id;
+export const percentages = readWeights(weightsKey);
 
 export const POLLUTANTS = ['pm10', 'pm2_5', 'dust', 'nitrogen_dioxide'] as const;
 export type PollutantKey = (typeof POLLUTANTS)[number];
@@ -26,8 +25,8 @@ export const WHO_DAILY_LIMIT: Record<PollutantKey, number> = {
 };
 
 export const PRIORITY_WEIGHTS = {
-  pollution: 0.4,
-  greenDeficit: 0.25,
-  dustSources: 0.2,
-  population: 0.15,
-} as const;
+  pollution: percentages.pollution / 100,
+  greenDeficit: percentages.greenDeficit / 100,
+  dustSources: percentages.dustSources / 100,
+  population: percentages.population / 100,
+};

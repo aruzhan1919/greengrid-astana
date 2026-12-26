@@ -1,3 +1,4 @@
+import { allowed } from '@shared/config/access';
 import { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@app/model/hooks';
 import { selectRole } from '@app/model/authSlice';
@@ -38,29 +39,25 @@ export function ScenarioFormContainer() {
   const [done, setDone] = useState<string>();
 
   const effect = calcScenarioEffect(draft);
-  const canSubmit = draft.name.trim().length >= 3 && draft.items.length > 0 && !isLoading;
+  const canSubmit = draft.name.trim().length >= 3 && draft.items.length > 0 && !isLoading && effect.withinBudget;
+  const available = selectedCell ? selectedCell.areaHa * selectedCell.plantableShare : 0;
+  const validArea = areaHa >= 0.5 && areaHa <= available && Number.isInteger(areaHa * 2);
 
-  if (role === 'guest') {
-    return (
-      <Card title="Новый сценарий">
-        <p className="muted">
-          Создание сценариев доступно ролям «Аналитик» и «Администратор».
-          Переключите роль в шапке приложения.
-        </p>
-      </Card>
-    );
-  }
+  if (!role || !allowed(role, 'scenarios')) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const created = await createScenario({
+    if (!canSubmit) return;
+    setDone(undefined);
+    const result = await createScenario({
       name: draft.name,
       description: draft.description,
       budgetKzt: draft.budgetKzt,
       items: draft.items,
       author: role,
-    }).unwrap();
-    setDone(created.name);
+    });
+    if (!result.data) return;
+    setDone(result.data.name);
     dispatch(resetDraft());
   };
 
@@ -72,7 +69,7 @@ export function ScenarioFormContainer() {
             className="input"
             value={draft.name}
             onChange={(e) => dispatch(setField({ field: 'name', value: e.target.value }))}
-            placeholder="Лесополосы вдоль пр. Кабанбай батыра"
+            placeholder="Зелёный маршрут до школы"
           />
         </Field>
 
@@ -91,7 +88,7 @@ export function ScenarioFormContainer() {
             className="input"
             type="number"
             min={0}
-            step={5000}
+            step={1}
             value={draft.budgetKzt}
             onChange={(e) => dispatch(setBudget(Number(e.target.value)))}
           />
@@ -124,7 +121,7 @@ export function ScenarioFormContainer() {
           <button
             type="button"
             className="btn"
-            disabled={!selectedCell}
+            disabled={!selectedCell || !validArea}
             onClick={() =>
               selectedCell &&
               dispatch(
@@ -140,6 +137,12 @@ export function ScenarioFormContainer() {
             {selectedCell ? `Добавить ${selectedCell.code}` : 'Выберите ячейку'}
           </button>
         </div>
+
+        {selectedCell ? (
+          <small className={validArea ? 'muted' : 'field__error'}>
+            Доступно под посадки до {available.toFixed(2)} га. Шаг площади 0,5 га.
+          </small>
+        ) : <small>В реестре нажмите на код ячейки и вернитесь в «Сценарии».</small>}
 
         {draft.items.length > 0 && (
           <ul className="chips">

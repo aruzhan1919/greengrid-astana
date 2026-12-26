@@ -17,4 +17,9 @@ async function bootstrap() {
   );
 }
 
+// Discard snapshots of a previous login/city when navigating through browser history.
+window.addEventListener('pageshow', event => {
+  if (event.persisted) window.location.reload();
+});
+
 void bootstrap();

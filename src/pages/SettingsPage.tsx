@@ -1,24 +1,35 @@
-import { PRIORITY_WEIGHTS, WHO_DAILY_LIMIT, POLLUTANT_LABELS, POLLUTANTS } from '@shared/config/constants';
+import { useState } from 'react';
+import { defaults, weightKeys, labels, validWeights } from '@shared/config/weights';
+import { CITY, percentages, weightsKey, WHO_DAILY_LIMIT, POLLUTANT_LABELS, POLLUTANTS } from '@shared/config/constants';
 import { useAppConfig } from '@app/providers/AppConfigProvider';
 import { Card } from '@shared/ui';
 
 export function SettingsPage() {
   const config = useAppConfig();
+  const [values, setValues] = useState(percentages);
+  const total = weightKeys.reduce((sum, key) => sum + values[key], 0);
+  function save() {
+    if (!validWeights(values)) return;
+    sessionStorage.setItem(weightsKey, JSON.stringify(values));
+    window.location.reload();
+  }
 
   return (
     <div className="page">
-      <h1 className="page__title">Настройки расчёта</h1>
+      <h1 className="page__title">Настройки расчёта · {CITY.name}</h1>
       <Card title="Веса факторов индекса приоритета">
-        <table className="table table--compact">
-          <tbody>
-            {Object.entries(PRIORITY_WEIGHTS).map(([key, weight]) => (
-              <tr key={key}>
-                <td>{key}</td>
-                <td>{Math.round(weight * 100)} %</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <p>Изменения действуют для выбранного города в этой вкладке. Сумма весов должна быть 100 %.</p>
+        <div className="stats">
+          {weightKeys.map(key => <label className="field" key={key}>{labels[key]}, %
+            <input className="input" type="number" min={0} max={100} value={values[key]}
+              onChange={e => setValues({ ...values, [key]: Number(e.target.value) })} />
+          </label>)}
+        </div>
+        <div className="inline-controls">
+          <strong className={validWeights(values) ? 'ok' : 'field__error'}>Сумма {total} %</strong>
+          <button className="btn" onClick={() => setValues(defaults)}>Вернуть исходные</button>
+          <button className="btn btn--primary" disabled={!validWeights(values)} onClick={save}>Сохранить</button>
+        </div>
       </Card>
 
       <Card title="Пороговые значения (ориентир ВОЗ, мкг/м³)">

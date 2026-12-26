@@ -1,46 +1,39 @@
-import { useEffect, useState } from 'react';
-import { useAppDispatch, useAppSelector } from '@app/model/hooks';
-import { useDebouncedValue } from '@shared/lib/hooks/useDebouncedValue';
-import type { GridCellFilters } from '@entities/cell';
-import { useGetDistrictsQuery } from '../api/cityGridApi';
-import {
-  resetFilters,
-  selectFilters,
-  setDistrict,
-  setMinPriority,
-  setSearch,
-  setSortBy,
-} from '../model/filtersSlice';
+import { useEffect, useRef, useState } from 'react';
+import { CITY } from '@shared/config/constants';
+import { useRegistry } from '../model/useRegistry';
 import { GridFiltersView } from './GridFiltersView';
 
-/**
- * Container: подключение к store и API.
- * Вся логика здесь, разметка — в GridFiltersView.
- */
 export function GridFiltersContainer() {
-  const dispatch = useAppDispatch();
-  const filters = useAppSelector(selectFilters);
-  const { data: districts = [] } = useGetDistrictsQuery();
-
-  const [searchInput, setSearchInput] = useState(filters.search);
-  const debouncedSearch = useDebouncedValue(searchInput, 350);
+  const { filters, update } = useRegistry();
+  const [input, setInput] = useState(filters.search);
+  const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    if (debouncedSearch !== filters.search) dispatch(setSearch(debouncedSearch));
-  }, [debouncedSearch, filters.search, dispatch]);
+    setInput(filters.search);
+    return () => window.clearTimeout(timer.current);
+  }, [filters]);
+
+  function search(value: string) {
+    setInput(value);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      if (value !== filters.search) update({ search: value }, true);
+    }, 350);
+  }
 
   return (
     <GridFiltersView
       value={filters}
-      districts={districts}
-      searchInput={searchInput}
-      onSearchInput={setSearchInput}
-      onDistrict={(v) => dispatch(setDistrict(v))}
-      onMinPriority={(v) => dispatch(setMinPriority(v))}
-      onSortBy={(v: GridCellFilters['sortBy']) => dispatch(setSortBy(v))}
+      districts={CITY.districts}
+      searchInput={input}
+      onSearchInput={search}
+      onDistrict={district => update({ district, search: input })}
+      onMinPriority={minPriority => update({ minPriority, search: input }, true)}
+      onSortBy={sortBy => update({ sortBy, search: input })}
       onReset={() => {
-        setSearchInput('');
-        dispatch(resetFilters());
+        window.clearTimeout(timer.current);
+        setInput('');
+        update({ search: '', district: 'all', minPriority: 0, sortBy: 'priority' });
       }}
     />
   );

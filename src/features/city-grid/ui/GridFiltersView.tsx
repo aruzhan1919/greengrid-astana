@@ -29,7 +29,7 @@ export function GridFiltersView({
         <input
           className="input"
           value={searchInput}
-          placeholder="A-2322 или Есиль"
+          placeholder="Например, 2322"
           onChange={(e) => onSearchInput(e.target.value)}
         />
       </Field>

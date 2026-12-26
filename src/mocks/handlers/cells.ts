@@ -8,8 +8,8 @@ export const cellsStore = cells;
 
 export const cellsHandlers = [
   http.get('/api/cells', async ({ request }) => {
-    await delay(320);
     const url = new URL(request.url, 'http://localhost');
+    await delay(url.searchParams.get('failMe') === '1' ? 3000 : 320);
     const search = (url.searchParams.get('search') ?? '').trim().toLowerCase();
     const district = url.searchParams.get('district') ?? 'all';
     const minPriority = Number(url.searchParams.get('minPriority') ?? 0);

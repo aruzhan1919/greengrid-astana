@@ -1,53 +1,55 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { GridCellFilters } from '@entities/cell';
+import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import type { GridCellFilters, GridCellWithPriority } from '@entities/cell';
+import type { Paginated } from '@shared/types';
+import { appConfig } from '@shared/config/env';
+import { CITY } from '@shared/config/constants';
 
-const initialState: GridCellFilters = {
-  search: '',
-  district: 'all',
-  minPriority: 0,
-  sortBy: 'priority',
-  page: 1,
-  pageSize: 25,
-};
+type Page = Paginated<GridCellWithPriority>;
+interface Request { filters: GridCellFilters; fail?: boolean }
+interface Registry {
+  status: 'idle' | 'loading' | 'success' | 'error';
+  activeId?: string;
+  data?: Page;
+  error?: string;
+}
 
-const filtersSlice = createSlice({
-  name: 'gridFilters',
+export const fetchCells = createAsyncThunk<Page, Request, { rejectValue: string }>(
+  'registry/fetchCells',
+  async ({ filters, fail }, { signal, rejectWithValue }) => {
+    const params = new URLSearchParams({ city: CITY.id });
+    for (const [name, value] of Object.entries(filters)) params.set(name, String(value));
+    if (fail) params.set('failMe', '1');
+    const response = await fetch(appConfig.apiBaseUrl + '/cells?' + params, { signal });
+    if (!response.ok) return rejectWithValue('Не удалось загрузить ячейки (HTTP ' + response.status + ')');
+    return await response.json() as Page;
+  },
+);
+
+const initialState: Registry = { status: 'idle' };
+const registry = createSlice({
+  name: 'registry',
   initialState,
-  reducers: {
-    setSearch: (state, action: PayloadAction<string>) => {
-      state.search = action.payload;
-      state.page = 1;
-    },
-    setDistrict: (state, action: PayloadAction<string>) => {
-      state.district = action.payload;
-      state.page = 1;
-    },
-    setMinPriority: (state, action: PayloadAction<number>) => {
-      state.minPriority = action.payload;
-      state.page = 1;
-    },
-    setSortBy: (state, action: PayloadAction<GridCellFilters['sortBy']>) => {
-      state.sortBy = action.payload;
-      state.page = 1;
-    },
-    setPage: (state, action: PayloadAction<number>) => {
-      state.page = action.payload;
-    },
-    resetFilters: () => initialState,
+  reducers: {},
+  extraReducers: builder => {
+    builder.addCase(fetchCells.pending, (state, action) => {
+      state.activeId = action.meta.requestId;
+      state.status = 'loading';
+      state.error = undefined;
+      state.data = undefined;
+    }).addCase(fetchCells.fulfilled, (state, action) => {
+      if (action.meta.requestId !== state.activeId) return;
+      state.status = 'success';
+      state.data = action.payload;
+      state.activeId = undefined;
+    }).addCase(fetchCells.rejected, (state, action) => {
+      if (action.meta.requestId !== state.activeId) return;
+      state.activeId = undefined;
+      state.status = action.meta.aborted ? 'idle' : 'error';
+      state.error = action.meta.aborted ? undefined : action.payload ?? 'Проверьте подключение к сети';
+    });
   },
-  selectors: {
-    selectFilters: (state) => state,
-  },
+  selectors: { selectRegistry: state => state },
 });
-
-export const {
-  setSearch,
-  setDistrict,
-  setMinPriority,
-  setSortBy,
-  setPage,
-  resetFilters,
-} = filtersSlice.actions;
-export const { selectFilters } = filtersSlice.selectors;
-export const gridFiltersReducer = filtersSlice.reducer;
-export const gridFiltersSliceName = filtersSlice.name;
+export const { selectRegistry } = registry.selectors;
+export const gridFiltersReducer = registry.reducer;
+export const gridFiltersSliceName = registry.name;
